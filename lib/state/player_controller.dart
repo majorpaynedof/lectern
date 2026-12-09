@@ -49,8 +49,19 @@ class PlayerController extends ChangeNotifier {
         return;
       }
       lastError = _friendly(e);
-      if (lastError != e) _ePause(); // no audio output: stop "playing" silently
+      if (lastError != e) {
+        // No audio output (e.g. the Bluetooth headset was turned off): stop
+        // "playing" silently, and reconnect when a device comes back.
+        _noAudio = true;
+        _ePause();
+      }
       notifyListeners();
+    }));
+
+    // Windows' list of audio devices changed (a headset was turned on or
+    // plugged in). If there was no audio output, reconnect to it.
+    _subs.add(_player.stream.audioDevices.listen((devices) {
+      if (_noAudio) _audioMayBeBack(devices);
     }));
 
     // Windows' own player, for formats the main player can't decode.
@@ -406,6 +417,15 @@ class PlayerController extends ChangeNotifier {
   /// Carry on playing. After a long pause (or sleep), first check whether
   /// another device has listened further; if so, ask instead of playing.
   Future<void> _resume() async {
+    // Pressing play after the audio output was lost: reconnect first (in
+    // case Windows didn't announce the device coming back).
+    if (_noAudio && !_onWindows) {
+      if (await _reloadAudio()) {
+        _noAudio = false;
+        if (lastError == _noAudioMessage) lastError = null;
+        notifyListeners();
+      }
+    }
     final paused = _pausedAt;
     final pausedFor = paused == null ? Duration.zero : DateTime.now().difference(paused);
     if (!offline && keeper.active) {
@@ -768,10 +788,40 @@ class PlayerController extends ChangeNotifier {
     debugPrint('Not saving progress until playback works again ($why).');
   }
 
+  /// The audio output was lost; set until it's been reconnected.
+  bool _noAudio = false;
+
+  /// libmpv doesn't reopen a lost audio output by itself, so Lectern asks it
+  /// to (otherwise the app had to be restarted after a headset reconnected).
+  Future<bool> _reloadAudio() async {
+    final native = _player.platform;
+    if (native is! NativePlayer) return false;
+    try {
+      await native.command(['ao-reload']);
+      return true;
+    } catch (e) {
+      debugPrint('Could not reconnect the audio output: $e');
+      return false;
+    }
+  }
+
+  Future<void> _audioMayBeBack(List<AudioDevice> devices) async {
+    // "auto" is always listed; a real device means something is connected.
+    if (!devices.any((d) => d.name != 'auto')) return;
+    if (!await _reloadAudio()) return;
+    debugPrint('Audio output is back (${devices.where((d) => d.name != 'auto').map((d) => d.description).join(', ')}).');
+    _noAudio = false;
+    if (lastError == _noAudioMessage) lastError = null;
+    notifyListeners();
+  }
+
+  static const _noAudioMessage =
+      'No audio output found. Plug in headphones or speakers, then press play. Your place in the book is safe.';
+
   static String _friendly(String e) {
     final s = e.toLowerCase();
     if (s.contains('audio device') || s.contains('audio output') || s.contains('ao:') || s.contains('no audio')) {
-      return 'No audio output found. Plug in headphones or speakers, then press play. Your place in the book is safe.';
+      return _noAudioMessage;
     }
     return e;
   }
