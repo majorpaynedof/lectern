@@ -520,3 +520,49 @@ class MatchResult {
     );
   }
 }
+
+/// A collection (shared by everyone on the server, made by an admin) or one
+/// of your own playlists. Books are in the order the server keeps them.
+class BookList {
+  final String id;
+  final String name;
+  final String description;
+  final bool isPlaylist;
+  final List<BookSummary> books;
+
+  const BookList({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.isPlaylist,
+    required this.books,
+  });
+
+  /// From /api/libraries/:id/collections (books are full library items).
+  factory BookList.collection(Map<String, dynamic> j) => BookList(
+        id: j['id'].toString(),
+        name: (j['name'] ?? '').toString(),
+        description: (j['description'] ?? '').toString(),
+        isPlaylist: false,
+        books: [
+          for (final b in _list(j['books']))
+            if (b is Map) BookSummary.fromJson(b.cast<String, dynamic>()),
+        ].where((b) => b.hasAudio).toList(),
+      );
+
+  /// From /api/libraries/:id/playlists. Podcast episodes have no book and
+  /// are skipped.
+  factory BookList.playlist(Map<String, dynamic> j) => BookList(
+        id: j['id'].toString(),
+        name: (j['name'] ?? '').toString(),
+        description: (j['description'] ?? '').toString(),
+        isPlaylist: true,
+        books: [
+          for (final i in _list(j['items']))
+            if (i is Map && i['episodeId'] == null && i['libraryItem'] is Map)
+              BookSummary.fromJson((i['libraryItem'] as Map).cast<String, dynamic>()),
+        ].where((b) => b.hasAudio).toList(),
+      );
+
+  double get duration => books.fold(0.0, (sum, b) => sum + b.duration);
+}

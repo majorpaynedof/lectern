@@ -1,7 +1,7 @@
 name: lectern
 description: A free, open-source desktop client for Audiobookshelf (Windows & Linux).
 publish_to: "none"
-version: 0.7.5+23
+version: 0.8.0+24
 
 environment:
   sdk: ">=3.7.0 <4.0.0"   # Flutter 3.29 or newer
@@ -27,4 +27,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/supporters.txt
 

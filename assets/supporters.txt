@@ -1,0 +1,3 @@
+# People who tipped and agreed to have their name shown, thanked under
+# Appearance -> About. One name per line, just the name, no quotes.
+# Lines starting with # are ignored. An empty list hides the section.

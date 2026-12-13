@@ -3,6 +3,8 @@ import 'dart:ui' show ImageFilter, FontFeature;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../state/bookmarks.dart';
+import '../widgets/bookmarks_ui.dart';
 import '../models.dart';
 import '../state/app_session.dart';
 import '../state/downloads.dart';
@@ -92,6 +94,7 @@ class _BookScreenState extends State<BookScreen> {
     final player = context.watch<PlayerController>();
     final isCurrent = player.session?.libraryItemId == b.id;
     final description = stripHtml(b.description);
+    final bookmarks = context.watch<BookmarkStore>().forItem(b.id);
 
     return Stack(
       children: [
@@ -198,6 +201,28 @@ class _BookScreenState extends State<BookScreen> {
                   ),
                 ),
               ),
+            if (bookmarks.isNotEmpty) ...[
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(40, 32, 40, 8),
+                sliver: SliverToBoxAdapter(
+                  child: Text(bookmarks.length == 1 ? '1 bookmark' : '${bookmarks.length} bookmarks',
+                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(28, 0, 28, 0),
+                sliver: SliverToBoxAdapter(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 820),
+                    child: Column(
+                      children: [
+                        for (final bm in bookmarks) BookmarkTile(bookmark: bm, onTap: () => _play(at: bm.time)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
             if (b.chapters.isNotEmpty) ...[
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(40, 32, 40, 12),

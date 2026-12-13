@@ -43,6 +43,13 @@ class AppSession extends ChangeNotifier {
   /// listening).
   void Function(AbsApi api)? onOnline;
 
+  /// Called with the server's answer about you (/api/me) each time it's
+  /// fetched; bookmarks come with it.
+  void Function(AbsApi api, Map<String, dynamic> me)? onMe;
+
+  /// Called when you sign out.
+  void Function()? onSignedOut;
+
   /// libraryItemId -> progress (0..1), for progress bars on covers.
   Map<String, double> progress = {};
   Set<String> finished = {};
@@ -137,6 +144,7 @@ class AppSession extends ChangeNotifier {
     canEdit = type == 'root' || type == 'admin' || (perms is Map && perms['update'] == true);
     canDelete = type == 'root' || type == 'admin' || (perms is Map && perms['delete'] == true);
     _readProgress(me);
+    onMe?.call(candidate, me);
     if (username != null) await _write('username', username);
 
     final libs = await candidate.libraries();
@@ -183,7 +191,9 @@ class AppSession extends ChangeNotifier {
     final a = api;
     if (a == null) return;
     try {
-      _readProgress(await a.me());
+      final me = await a.me();
+      _readProgress(me);
+      onMe?.call(a, me);
       notifyListeners();
     } catch (_) {}
   }
@@ -201,6 +211,7 @@ class AppSession extends ChangeNotifier {
     currentLibrary = null;
     progress = {};
     finished = {};
+    onSignedOut?.call();
     await _write('token', null);
     await _write('refreshToken', null);
     notifyListeners();

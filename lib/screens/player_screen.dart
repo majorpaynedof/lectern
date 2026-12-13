@@ -11,6 +11,8 @@ import '../util.dart';
 import '../widgets/cover.dart';
 import '../widgets/mini_player.dart' show PlayPauseButton;
 import '../widgets/player_notices.dart';
+import '../widgets/bookmarks_ui.dart';
+import '../state/bookmarks.dart';
 
 /// Slides the full-screen player up over everything.
 void openPlayer(BuildContext context) {
@@ -208,20 +210,23 @@ class _Controls extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 28),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _SpeedChip(player: player),
-            const SizedBox(width: 10),
-            _SleepChip(player: player),
-            const SizedBox(width: 10),
-            if (s.chapters.isNotEmpty)
-              _Chip(
-                icon: Icons.format_list_bulleted_rounded,
-                label: 'Chapters',
-                onTap: () => _showChapters(context, player),
-              ),
-          ],
+        Center(
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              _SpeedChip(player: player),
+              _SleepChip(player: player),
+              if (s.chapters.isNotEmpty)
+                _Chip(
+                  icon: Icons.format_list_bulleted_rounded,
+                  label: 'Chapters',
+                  onTap: () => _showChapters(context, player),
+                ),
+              _BookmarkChips(itemId: s.libraryItemId),
+            ],
+          ),
         ),
       ],
     );
@@ -392,6 +397,35 @@ class _Chip extends StatelessWidget {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(onTap: onTap, child: content),
+    );
+  }
+}
+
+/// "Bookmark" adds one where you are (or press B); the count opens the list.
+class _BookmarkChips extends StatelessWidget {
+  const _BookmarkChips({required this.itemId});
+  final String itemId;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = context.watch<BookmarkStore>().forItem(itemId).length;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Tooltip(
+          message: 'Bookmark this spot (B)',
+          child: _Chip(icon: Icons.bookmark_add_outlined, label: 'Bookmark', onTap: () => addBookmarkHere(context)),
+        ),
+        const SizedBox(width: 10),
+        Tooltip(
+          message: 'Your bookmarks in this book',
+          child: _Chip(
+            icon: Icons.bookmarks_outlined,
+            label: count == 0 ? 'Bookmarks' : 'Bookmarks ($count)',
+            onTap: () => showBookmarks(context),
+          ),
+        ),
+      ],
     );
   }
 }

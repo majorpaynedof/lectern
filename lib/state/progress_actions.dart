@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../sync/abs_progress.dart';
 import '../util.dart';
+import '../widgets/toast.dart';
 import 'app_session.dart';
 import 'downloads.dart';
 import 'player_controller.dart';
@@ -109,12 +110,13 @@ Future<bool> runProgressAction(
     }
     await session.refreshProgress();
 
-    messenger.showSnackBar(SnackBar(
-      content: Text(switch (action) {
+    showToast(
+      messenger,
+      switch (action) {
         ProgressAction.finish => 'Marked as finished',
         ProgressAction.unfinish => 'Marked as not finished',
         ProgressAction.discard => 'Progress discarded',
-      }),
+      },
       action: before == null
           ? null
           : SnackBarAction(
@@ -132,7 +134,7 @@ Future<bool> runProgressAction(
                 }
               },
             ),
-    ));
+    );
     return true;
   } catch (e) {
     messenger.showSnackBar(SnackBar(content: Text('Could not change your progress: ${friendlyError(e)}')));

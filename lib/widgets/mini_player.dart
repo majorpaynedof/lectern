@@ -124,6 +124,13 @@ class MiniPlayer extends StatelessWidget {
                                 icon: const Icon(Icons.open_in_full_rounded, size: 20),
                                 onPressed: () => openPlayer(context),
                               ),
+                              IconButton(
+                                // Stops the book (your place is saved) and
+                                // hides this bar until you play something.
+                                tooltip: 'Close player',
+                                icon: const Icon(Icons.close_rounded, size: 20),
+                                onPressed: player.loading ? null : player.stop,
+                              ),
                             ],
                           ),
                         ),

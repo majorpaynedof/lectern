@@ -18,6 +18,8 @@ A free, open-source desktop client for [Audiobookshelf](https://www.audiobookshe
 
 - **Home, Library, Series and Authors:** your server's shelves, a searchable cover grid, series in reading order, and author pages with photos and bios.
 - **Player:** chapter list, previous and next chapter, 10 s and 30 s skip, speed from 0.75× to 3×, and a sleep timer (minutes or end of chapter). It handles books split across many files.
+- **Collections and playlists:** browse the library's collections and your own playlists, and pick up at the first book you haven't finished.
+- **Bookmarks:** mark a spot from the player, or press B anywhere in Lectern, name it, and jump back from the player or the book's page. They're kept on your server, so they also show in the web app and the phone apps. Bookmarks made offline are sent when the server is back.
 - **Progress sync you can trust:** your position is saved every 15 seconds and whenever you pause. After a pause, sleep or lost connection, Lectern checks the server before saving again, so an old position from this PC never replaces a newer one from your phone. If another device has a different spot, Lectern asks whether to jump there or stay. Your place is also kept on your computer until the server has it, so a dropped connection or closing the app offline doesn't lose it.
 - **Offline downloads:** download a book and it plays from your computer. If the server can't be reached, Lectern works offline and uploads the listening you did when the server is back, using the same rules as progress sync, so it never overwrites a spot your phone has moved past.
 - **Listening stats:** today, last 7 and 30 days, all time, books finished, day streak and a 14-day chart.
@@ -86,6 +88,8 @@ flutter run -d linux
 lib/
   main.dart                 app entry, providers, licences
   app_info.dart             project and tip links shown in About
+  bookmarks.dart            bookmark rules and offline changes (tested in test/)
+  app_log.dart              lectern.log, with sign-in tokens blanked
   theme.dart                color themes and component styling
   models.dart               data classes for API responses
   api/abs_api.dart          every Audiobookshelf API call
@@ -94,9 +98,11 @@ lib/
   series_check.dart         rules for Check series (tested in test/)
   state/                    session, player (main + Windows), downloads,
                             media controls, themes, window, data folder
-  screens/                  home, library, series, authors, book, player,
-                            downloads, stats, appearance, login, dialogs
+  screens/                  home, library, series, collections, authors,
+                            book, player, downloads, stats, appearance,
+                            login, dialogs
   widgets/                  covers, cards, mini player, about card
+assets/supporters.txt       names thanked in About (one per line)
 windows/runner/
   media_controls.cpp        Windows media keys and Quick Settings tile
   windows_player.cpp        Windows' own media player (xHE-AAC and others)
@@ -109,7 +115,7 @@ Bug reports and pull requests are welcome. For anything big, please open an issu
 
 ## Support
 
-Lectern is free. If it's useful to you, you can leave a tip. The link is under **Appearance → About** in the app.
+Lectern is free. If it's useful to you, you can leave a tip on [Ko-fi](https://ko-fi.com/K5N2297O63) or [Buy Me a Coffee](https://buymeacoffee.com/sirloin); the links are also under **Appearance → About** in the app. If you'd like your name in the app's Thank you list, say so in the note with your tip.
 
 ## License
 

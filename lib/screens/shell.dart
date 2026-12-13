@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -9,11 +10,13 @@ import '../state/player_controller.dart';
 import '../state/theme_controller.dart';
 import '../theme.dart';
 import '../util.dart';
+import '../widgets/bookmarks_ui.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/update_banner.dart';
 import '../widgets/player_notices.dart';
 import 'appearance_screen.dart';
 import 'authors_screen.dart';
+import 'collections_screen.dart';
 import 'downloads_screen.dart';
 import 'home_screen.dart';
 import 'library_screen.dart';
@@ -31,11 +34,27 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
+  // B adds a bookmark from anywhere (see bookmarkKey).
+  late final KeyEventCallback _keys = (e) => mounted && bookmarkKey(e, context);
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_keys);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_keys);
+    super.dispose();
+  }
+
   int _tab = 0;
 
   // Tabs: 0 Home, 1 Library, 2 Series, 3 Authors, 4 Downloads, 5 Stats, 6 Appearance.
   static const _downloadsTab = 4;
   static const _appearanceTab = 6;
+  static const _collectionsTab = 7; // added later, so numbered last
   bool _retrying = false;
 
   Future<void> _retry(AppSession session) async {
@@ -72,6 +91,7 @@ class _ShellState extends State<Shell> {
         0 => HomeScreen(library: lib),
         1 => LibraryScreen(library: lib),
         2 => SeriesListScreen(library: lib),
+        _collectionsTab => CollectionsScreen(library: lib),
         _ => AuthorsScreen(library: lib),
       };
     }
@@ -173,6 +193,12 @@ class _Sidebar extends StatelessWidget {
             label: 'Series',
             selected: selected == 2,
             onTap: () => onSelect(2),
+          ),
+          _NavItem(
+            icon: Icons.library_books_rounded,
+            label: 'Collections',
+            selected: selected == _ShellState._collectionsTab,
+            onTap: () => onSelect(_ShellState._collectionsTab),
           ),
           _NavItem(
             icon: Icons.person_rounded,

@@ -3,7 +3,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_info.dart';
+import '../app_log.dart';
 import '../screens/login_screen.dart' show AppLogo;
+import '../supporters.dart';
 import '../theme.dart';
 import 'update_banner.dart';
 
@@ -56,9 +58,17 @@ class AboutCard extends StatelessWidget {
                   'Lectern is free; if you enjoy it, a tip helps keep it going.',
                   style: TextStyle(color: pal.textSoft),
                 ),
+                const _ThankYou(),
                 const SizedBox(height: 10),
                 const UpdateSettings(),
                 const SizedBox(height: 14),
+                if (AppInfo.tips.any((t) => t.$2.isNotEmpty)) ...[
+                  Text(
+                    'When you tip, add a note if you\'d like your name listed here as a thank-you.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: pal.muted),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -81,6 +91,13 @@ class AboutCard extends StatelessWidget {
                         onPressed: () => _open(context, AppInfo.issuesUrl),
                         icon: const Icon(Icons.bug_report_rounded, size: 18),
                         label: const Text('Report a problem'),
+                      ),
+                    // The log, for attaching to a problem report.
+                    if (AppLog.folder != null)
+                      OutlinedButton.icon(
+                        onPressed: () => launchUrl(Uri.file(AppLog.folder!)),
+                        icon: const Icon(Icons.folder_open_rounded, size: 18),
+                        label: const Text('Show log file'),
                       ),
                     OutlinedButton.icon(
                       onPressed: () => showLicensePage(
@@ -111,5 +128,53 @@ class AboutCard extends StatelessWidget {
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not open $url')));
     }
+  }
+}
+
+/// "Thank you" and the supporters' names, when there are any.
+class _ThankYou extends StatelessWidget {
+  const _ThankYou();
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = context.colors;
+    final theme = Theme.of(context);
+    return FutureBuilder<List<String>>(
+      future: loadSupporters(),
+      builder: (context, snap) {
+        final names = snap.data ?? const <String>[];
+        if (names.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.favorite_rounded, size: 16, color: pal.accent),
+                  const SizedBox(width: 6),
+                  Text('Thank you', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text('To everyone who has tipped to keep Lectern going, including:', style: TextStyle(color: pal.textSoft)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final name in names)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(color: pal.accentSoft, borderRadius: BorderRadius.circular(20)),
+                      child: Text(name, style: TextStyle(color: pal.text, fontSize: 13)),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }

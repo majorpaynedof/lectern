@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../bookmarks.dart';
 import '../models.dart';
 
 class AbsApiException implements Exception {
@@ -285,6 +286,24 @@ class AbsApi {
     return SeriesSummary.entriesFromItems(seriesId, (d['results'] as List?) ?? const []);
   }
 
+  /// The library's collections (made by admins in the web app).
+  Future<List<BookList>> collections(String libraryId) async {
+    final d = await _get('/api/libraries/$libraryId/collections') as Map;
+    return [
+      for (final c in (d['results'] as List?) ?? const [])
+        if (c is Map) BookList.collection(c.cast<String, dynamic>()),
+    ];
+  }
+
+  /// Your own playlists in this library.
+  Future<List<BookList>> playlists(String libraryId) async {
+    final d = await _get('/api/libraries/$libraryId/playlists') as Map;
+    return [
+      for (final p in (d['results'] as List?) ?? const [])
+        if (p is Map) BookList.playlist(p.cast<String, dynamic>()),
+    ];
+  }
+
   Future<List<AuthorSummary>> authors(String libraryId) async {
     final d = await _get('/api/libraries/$libraryId/authors') as Map;
     final list = ((d['authors'] as List?) ?? const [])
@@ -387,6 +406,25 @@ class AbsApi {
   /// add it back. Needs the "delete" permission.
   Future<void> deleteItem(String itemId, {required bool deleteFiles}) async {
     await _delete('/api/items/$itemId', deleteFiles ? {'hard': '1'} : null);
+  }
+
+  // ---------------------------------------------------------- bookmarks
+
+  /// All of this user's bookmarks, every book (they come with /api/me, which
+  /// every server version has).
+  Future<List<Bookmark>> bookmarks() async => bookmarksFromMe(await me());
+
+  /// Adds a bookmark (or renames the one already at exactly that time).
+  Future<void> addBookmark(String itemId, double time, String title) async {
+    await _post('/api/me/item/$itemId/bookmark', {'time': time, 'title': title});
+  }
+
+  Future<void> renameBookmark(String itemId, double time, String title) async {
+    await _patch('/api/me/item/$itemId/bookmark', {'time': time, 'title': title});
+  }
+
+  Future<void> removeBookmark(String itemId, double time) async {
+    await _delete('/api/me/item/$itemId/bookmark/${timeText(time)}');
   }
 
   Uri authorImageUri(String authorId, {int width = 300}) =>

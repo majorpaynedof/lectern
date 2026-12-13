@@ -10,7 +10,10 @@ import 'package:provider/provider.dart';
 import 'api/abs_api.dart';
 import 'screens/login_screen.dart';
 import 'screens/shell.dart';
+import 'app_log.dart';
+import 'bookmarks.dart';
 import 'state/app_session.dart';
+import 'state/bookmarks.dart';
 import 'state/update_checker.dart';
 import 'state/data_folder.dart';
 import 'state/downloads.dart';
@@ -25,6 +28,7 @@ Future<void> main() async {
   MediaKit.ensureInitialized();
   _registerLicenses();
   await moveOldDataFolder(); // must run before anything reads saved data
+  await AppLog.start(); // lectern.log, for looking into problems
   try {
     AbsApi.clientVersion = (await PackageInfo.fromPlatform()).version; // shown in server sessions
   } catch (_) {}
@@ -36,9 +40,16 @@ Future<void> main() async {
   final downloads = DownloadManager();
   await downloads.load(); // so offline mode knows what's on disk
 
+  final bookmarks = BookmarkStore();
+  await bookmarks.load(); // so they show while offline
+
   final session = AppSession();
   // Whenever the server is reachable, upload any listening done offline.
   session.onOnline = (api) => downloads.flushPending(api);
+  // Bookmarks come with the server's answer about you; any made offline
+  // are sent then.
+  session.onMe = (api, me) => bookmarks.online(api, bookmarksFromMe(me));
+  session.onSignedOut = bookmarks.signedOut;
   session.restore();
 
   // While offline, check every two minutes whether the server is back.
@@ -46,8 +57,9 @@ Future<void> main() async {
     if (session.api == null) return;
     if (session.offline) {
       session.retryOnline();
-    } else if (downloads.hasPending) {
-      downloads.flushPending(session.api!);
+    } else {
+      if (downloads.hasPending) downloads.flushPending(session.api!);
+      if (bookmarks.hasPending) bookmarks.send();
     }
   });
 
@@ -60,6 +72,7 @@ Future<void> main() async {
   WindowState.beforeClose = () async {
     await player.shutdown();
     mediaControls.dispose();
+    await AppLog.flush();
   };
 
   runApp(
@@ -70,6 +83,7 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: player),
         ChangeNotifierProvider.value(value: downloads),
         ChangeNotifierProvider.value(value: updates),
+        ChangeNotifierProvider.value(value: bookmarks),
       ],
       child: const LecternApp(),
     ),

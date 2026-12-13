@@ -58,11 +58,9 @@ class PlayerController extends ChangeNotifier {
       notifyListeners();
     }));
 
-    // Windows' list of audio devices changed (a headset was turned on or
-    // plugged in). If there was no audio output, reconnect to it.
-    _subs.add(_player.stream.audioDevices.listen((devices) {
-      if (_noAudio) _audioMayBeBack(devices);
-    }));
+    // Windows' list of audio devices changed (a headset turned on or off,
+    // something plugged in). Follow Windows' current output, like other apps.
+    _subs.add(_player.stream.audioDevices.listen(_devicesChanged));
 
     // Windows' own player, for formats the main player can't decode.
     _subs.add(_win.playing.listen((p) {
@@ -805,14 +803,46 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
-  Future<void> _audioMayBeBack(List<AudioDevice> devices) async {
-    // "auto" is always listed; a real device means something is connected.
-    if (!devices.any((d) => d.name != 'auto')) return;
+  /// The audio devices last reported (names), to tell what changed.
+  Set<String>? _devices;
+  Timer? _deviceSettle;
+
+  void _devicesChanged(List<AudioDevice> list) {
+    final now = {for (final d in list) if (d.name != 'auto') d.name};
+    final before = _devices;
+    _devices = now;
+    if (before == null) {
+      debugPrint('Audio devices: ${_describe(list)}');
+      return; // the first list, at start
+    }
+    if (setEquals(before, now)) return;
+    final added = now.difference(before).isNotEmpty;
+    debugPrint('Audio devices changed (${added ? 'one added' : 'one removed'}): ${_describe(list)}');
+    // Windows takes a moment to make a reconnected headset the default
+    // output, so wait for things to settle, then reopen the output. Without
+    // this the player can stay on a device that's gone (silence until
+    // Lectern is restarted).
+    _deviceSettle?.cancel();
+    _deviceSettle = Timer(const Duration(seconds: 2), () => _followOutput(added));
+  }
+
+  static String _describe(List<AudioDevice> list) {
+    final names = [for (final d in list) if (d.name != 'auto') d.description.isEmpty ? d.name : d.description];
+    return names.isEmpty ? 'none' : names.join(', ');
+  }
+
+  Future<void> _followOutput(bool deviceAdded) async {
+    // Windows' own player follows the output by itself.
+    if (_onWindows || _shutDown) return;
     if (!await _reloadAudio()) return;
-    debugPrint('Audio output is back (${devices.where((d) => d.name != 'auto').map((d) => d.description).join(', ')}).');
-    _noAudio = false;
-    if (lastError == _noAudioMessage) lastError = null;
-    notifyListeners();
+    debugPrint('Audio output reopened on Windows\' current device.');
+    // Only a device arriving counts as "the sound is back"; a device going
+    // away while there was no output doesn't fix anything.
+    if (_noAudio && deviceAdded) {
+      _noAudio = false;
+      if (lastError == _noAudioMessage) lastError = null;
+      notifyListeners();
+    }
   }
 
   static const _noAudioMessage =
@@ -941,6 +971,7 @@ class PlayerController extends ChangeNotifier {
     }
     _subs.clear();
     _tick?.cancel();
+    _deviceSettle?.cancel(); // don't touch the audio engine while it closes
     keeper.onChange = null;
     try {
       await _player.dispose();
@@ -962,6 +993,7 @@ class PlayerController extends ChangeNotifier {
       s.cancel();
     }
     _tick?.cancel();
+    _deviceSettle?.cancel();
     keeper.onChange = null; // nothing to notify once disposed
     _sync(close: true);
     _player.dispose();
